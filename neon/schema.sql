@@ -195,11 +195,23 @@ create table if not exists visits (
   os          text,
   path        text,
   referrer    text,
-  country     text,                         -- from x-vercel-ip-country
-  city        text,                         -- from x-vercel-ip-city
+  country     text,                         -- from Cloudflare request.cf
+  city        text,                         -- from Cloudflare request.cf
   is_new      boolean not null default false,
   created_at  timestamptz not null default now()
 );
 
 create index if not exists visits_created_at_idx on visits (created_at desc);
 create index if not exists visits_visitor_id_idx on visits (visitor_id);
+
+-- ---------------------------------------------------------------------------
+-- login_attempts: recent failed OTP logins, used by lib/auth/login-guard.ts.
+-- To lift a lockout by hand: delete from login_attempts;
+-- ---------------------------------------------------------------------------
+create table if not exists login_attempts (
+  id         bigint generated always as identity primary key,
+  ip_address text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists login_attempts_created_at_idx on login_attempts (created_at);

@@ -34,10 +34,8 @@ export async function POST(request: Request) {
           addRandomSuffix: true,
         }
       },
-      // Fires via webhook on deployed environments only (not localhost). The
-      // asset row is recorded by the client via POST /api/dashboard/assets
-      // after upload resolves, so nothing is needed here.
-      onUploadCompleted: async () => {},
+      // The client records the asset row via POST /api/dashboard/assets after the
+      // upload resolves, so no completion webhook is needed.
     })
 
     return NextResponse.json(jsonResponse)

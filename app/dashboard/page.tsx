@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { LogoutButton } from './LogoutButton'
+import { requireDashboardSession } from '@/lib/auth/guard'
 import { getRecentVisits, getVisitStats, type VisitRow } from '@/lib/visits'
 
 export const metadata = {
@@ -49,6 +51,9 @@ const deviceBadgeClass = (device: string | null): string => {
 }
 
 export default async function DashboardPage() {
+  // Second check behind proxy.ts: this page shows visitor IPs.
+  if (!(await requireDashboardSession())) redirect('/dashboard/login')
+
   const [stats, visits] = await Promise.all([getVisitStats(), getRecentVisits(50)])
 
   const cards = [

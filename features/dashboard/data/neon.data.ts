@@ -255,6 +255,15 @@ export const loadProjectForEdit = async (
   }
 }
 
+const groupByProject = (rows: Row[]): Map<string, Row[]> => {
+  const groups = new Map<string, Row[]>()
+  for (const row of rows) {
+    const id = readString(row, 'project_id') ?? ''
+    groups.set(id, [...(groups.get(id) ?? []), row])
+  }
+  return groups
+}
+
 export const loadDashboardData = async (
   blobUrl: Record<string, string> | null,
 ): Promise<RawDashboardData> => {
@@ -328,22 +337,35 @@ export const loadDashboardData = async (
         })()
       : staticData.profile
 
-    const projectsData = remoteProjects.length > 0
-      ? await Promise.all(
-          remoteProjects.map(async (project, index) => {
-            const fallback = staticData.projects[index]
-            const pid = readString(project, 'id')
+    // One query per child table for all projects together. A query per project
+    // exceeds the Workers limit of 50 subrequests per request (Free plan).
+    const projectIds = remoteProjects
+      .map((project) => readString(project, 'id'))
+      .filter((id): id is string => Boolean(id))
 
-            const [galleryRows, stackRows, highlightRows, responsibilityRows] = pid
-              ? await Promise.all([
-                  sql`select g.*, case when a.id is not null then json_build_object('public_url', a.public_url, 'kind', a.kind) end as asset
-                        from project_gallery g left join assets a on a.id = g.asset_id
-                        where g.project_id = ${pid}` as Promise<Row[]>,
-                  sql`select * from project_stacks where project_id = ${pid}` as Promise<Row[]>,
-                  sql`select * from project_highlights where project_id = ${pid}` as Promise<Row[]>,
-                  sql`select * from project_responsibilities where project_id = ${pid}` as Promise<Row[]>,
-                ])
-              : [[], [], [], []]
+    const [galleryByProject, stacksByProject, highlightsByProject, responsibilitiesByProject] =
+      projectIds.length > 0
+        ? (
+            await Promise.all([
+              sql`select g.*, case when a.id is not null then json_build_object('public_url', a.public_url, 'kind', a.kind) end as asset
+                    from project_gallery g left join assets a on a.id = g.asset_id
+                    where g.project_id = any(${projectIds}::uuid[])` as Promise<Row[]>,
+              sql`select * from project_stacks where project_id = any(${projectIds}::uuid[])` as Promise<Row[]>,
+              sql`select * from project_highlights where project_id = any(${projectIds}::uuid[])` as Promise<Row[]>,
+              sql`select * from project_responsibilities where project_id = any(${projectIds}::uuid[])` as Promise<Row[]>,
+            ])
+          ).map(groupByProject)
+        : [groupByProject([]), groupByProject([]), groupByProject([]), groupByProject([])]
+
+    const projectsData = remoteProjects.length > 0
+      ? remoteProjects.map((project, index) => {
+            const fallback = staticData.projects[index]
+            const pid = readString(project, 'id') ?? ''
+
+            const galleryRows = galleryByProject.get(pid) ?? []
+            const stackRows = stacksByProject.get(pid) ?? []
+            const highlightRows = highlightsByProject.get(pid) ?? []
+            const responsibilityRows = responsibilitiesByProject.get(pid) ?? []
 
             const gallery = sortRows(galleryRows).map((row, galleryIndex) => mapProjectGalleryItem(row, fallback?.gallery[galleryIndex]))
             const stack = sortRows(stackRows)
@@ -364,7 +386,6 @@ export const loadDashboardData = async (
               responsibilities: responsibilities.length > 0 ? responsibilities : fallback?.responsibilities ?? [],
             }
           })
-        )
       : staticData.projects
 
     const skillsData = remoteSkills.length > 0
@@ -387,7 +408,9 @@ export const loadDashboardData = async (
       skills: skillsData,
       contacts: contactsData,
     }
-  } catch {
+  } catch (error) {
+    // Keep the page up, but leave a trace: silent failures look like missing env.
+    console.error('loadDashboardData failed:', error)
     return staticData
   }
 }
