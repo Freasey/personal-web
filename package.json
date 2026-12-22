@@ -4,14 +4,16 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "opennextjs-cloudflare build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "lint": "eslint"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
+    "@opennextjs/cloudflare": "^1.21.2",
     "@vercel/blob": "^2.3.3",
-    "next": "^16.2.4",
+    "next": "^16.5.3",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "three": "^0.181.1"
@@ -23,9 +25,10 @@
     "@types/react-dom": "19.2.3",
     "@types/three": "^0.181.0",
     "eslint": "^9",
-    "eslint-config-next": "16.2.2",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.177.0"
   },
   "overrides": {
     "@types/react": "19.2.14",

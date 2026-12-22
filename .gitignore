@@ -42,3 +42,8 @@ next-env.d.ts
 
 # local-only working files (generated diagram assets, scratch output)
 /_diagrams/
+
+# cloudflare
+.open-next/
+.wrangler/
+.dev.vars*

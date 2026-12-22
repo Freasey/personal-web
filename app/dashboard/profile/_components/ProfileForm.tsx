@@ -71,11 +71,8 @@ export const ProfileForm = ({ initialValue }: ProfileFormProps) => {
   const [value, setValue] = useState<ProfileFormValue>(initialValue)
   const [editLang, setEditLang] = useState<Locale>('en')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isTranslating, setIsTranslating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-
-  const otherLang: Locale = editLang === 'en' ? 'id' : 'en'
 
   const updateBilingual = (key: BilingualKey, lang: Locale, next: string) =>
     setValue((prev) => ({ ...prev, [key]: { ...prev[key], [lang]: next } }))
@@ -134,77 +131,6 @@ export const ProfileForm = ({ initialValue }: ProfileFormProps) => {
       experience: prev.experience.filter((_, i) => i !== index),
     }))
 
-  const handleAutoTranslate = async () => {
-    const from = editLang
-    const to = otherLang
-    const snapshot = value
-
-    const texts: string[] = [
-      snapshot.role[from],
-      snapshot.location[from],
-      snapshot.summary[from],
-      snapshot.availability[from],
-      ...snapshot.highlights.map((h) => h[from]),
-      ...snapshot.experience.flatMap((e) => [e.role[from], e.details[from]]),
-    ]
-
-    if (!texts.some((t) => t.trim())) {
-      setError(`Belum ada teks ${from.toUpperCase()} untuk diterjemahkan.`)
-      return
-    }
-
-    setIsTranslating(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts, from, to }),
-      })
-      if (!response.ok) {
-        const data = (await response.json().catch(() => ({}))) as { error?: string }
-        throw new Error(data.error ?? `Terjemahan gagal (${response.status}).`)
-      }
-      const { translations } = (await response.json()) as { translations: string[] }
-
-      let k = 0
-      const next = (src: string, current: string) => {
-        const translated = translations[k++] ?? ''
-        return src.trim() ? translated : current
-      }
-
-      setValue((prev) => ({
-        ...prev,
-        role: { ...prev.role, [to]: next(snapshot.role[from], prev.role[to]) },
-        location: { ...prev.location, [to]: next(snapshot.location[from], prev.location[to]) },
-        summary: { ...prev.summary, [to]: next(snapshot.summary[from], prev.summary[to]) },
-        availability: {
-          ...prev.availability,
-          [to]: next(snapshot.availability[from], prev.availability[to]),
-        },
-        highlights: prev.highlights.map((item, i) => ({
-          ...item,
-          [to]: next(snapshot.highlights[i]?.[from] ?? '', item[to]),
-        })),
-        experience: prev.experience.map((item, i) => ({
-          ...item,
-          role: { ...item.role, [to]: next(snapshot.experience[i]?.role[from] ?? '', item.role[to]) },
-          details: {
-            ...item.details,
-            [to]: next(snapshot.experience[i]?.details[from] ?? '', item.details[to]),
-          },
-        })),
-      }))
-      setEditLang(to)
-      setNotice(`Mengisi ${to.toUpperCase()} dari ${from.toUpperCase()}. Periksa dulu sebelum simpan.`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Terjemahan gagal.')
-    } finally {
-      setIsTranslating(false)
-    }
-  }
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setError(null)
@@ -259,7 +185,7 @@ export const ProfileForm = ({ initialValue }: ProfileFormProps) => {
     }
   }
 
-  const busy = isSubmitting || isTranslating
+  const busy = isSubmitting
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -293,9 +219,6 @@ export const ProfileForm = ({ initialValue }: ProfileFormProps) => {
             ))}
           </div>
         </div>
-        <button type="button" onClick={handleAutoTranslate} className={ghostBtn} disabled={busy}>
-          {isTranslating ? 'Menerjemahkan…' : `Auto-translate ${editLang.toUpperCase()} → ${otherLang.toUpperCase()}`}
-        </button>
       </div>
 
       <section className={sectionClass}>

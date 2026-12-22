@@ -8,7 +8,7 @@ portfolio for project X"*, the workflow is:
 2. **Produce a JSON file** matching the shape below (one object, or an array).
 3. **Run the seeder** to upsert it into Neon.
 4. The user reviews/edits the result in the dashboard (`/dashboard/projects`)
-   and runs Auto-translate to fill the Indonesian side.
+   and fills in the Indonesian side by hand.
 
 ## Files
 

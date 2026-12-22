@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { NextResponse } from 'next/server'
 import { recordVisit } from '@/lib/visits'
 
@@ -7,14 +8,30 @@ export const runtime = 'nodejs'
 const VISITOR_COOKIE_NAME = 'visitor_id'
 const VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
 
-/** Best-effort client IP from common proxy headers (Vercel sets x-forwarded-for). */
+/** Best-effort client IP from common proxy headers (Cloudflare sets cf-connecting-ip). */
 const readClientIp = (headers: Headers): string | null => {
+  const connecting = headers.get('cf-connecting-ip')
+  if (connecting) return connecting
+
   const forwarded = headers.get('x-forwarded-for')
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim()
     if (first) return first
   }
   return headers.get('x-real-ip') ?? null
+}
+
+/** Visitor geo from Cloudflare's request.cf; empty outside the Workers runtime. */
+const readGeo = (): { country: string | null; city: string | null } => {
+  try {
+    const { cf } = getCloudflareContext()
+    return {
+      country: typeof cf?.country === 'string' ? cf.country : null,
+      city: typeof cf?.city === 'string' ? cf.city : null,
+    }
+  } catch {
+    return { country: null, city: null }
+  }
 }
 
 export async function POST(request: Request) {
@@ -48,8 +65,7 @@ export async function POST(request: Request) {
       userAgent: headers.get('user-agent'),
       path,
       referrer,
-      country: headers.get('x-vercel-ip-country'),
-      city: headers.get('x-vercel-ip-city'),
+      ...readGeo(),
       isNew,
     })
   } catch {

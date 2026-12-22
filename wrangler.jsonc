@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "personal-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-17",
+  // nodejs_compat also exposes the Worker's secrets/vars on process.env.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Keep variables that were added in the Cloudflare dashboard on every deploy.
+  "keep_vars": true,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "images": { "binding": "IMAGES" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "personal-web" }],
+  "observability": { "enabled": true }
+}

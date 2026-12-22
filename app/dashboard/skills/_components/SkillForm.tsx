@@ -55,11 +55,7 @@ export const SkillForm = ({ mode, skillId, initialValue }: SkillFormProps) => {
   const [editLang, setEditLang] = useState<Locale>('en')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [isTranslating, setIsTranslating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-
-  const otherLang: Locale = editLang === 'en' ? 'id' : 'en'
 
   const updateBilingual = (key: 'name' | 'description', lang: Locale, next: string) =>
     setValue((prev) => ({ ...prev, [key]: { ...prev[key], [lang]: next } }))
@@ -71,55 +67,6 @@ export const SkillForm = ({ mode, skillId, initialValue }: SkillFormProps) => {
       imageUrl: next.url,
       imageKind: next.kind,
     }))
-
-  const handleAutoTranslate = async () => {
-    const from = editLang
-    const to = otherLang
-    const snapshot = value
-    const texts = [snapshot.name[from], snapshot.description[from]]
-
-    if (!texts.some((t) => t.trim())) {
-      setError(`Belum ada teks ${from.toUpperCase()} untuk diterjemahkan.`)
-      return
-    }
-
-    setIsTranslating(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts, from, to }),
-      })
-      if (!response.ok) {
-        const data = (await response.json().catch(() => ({}))) as { error?: string }
-        throw new Error(data.error ?? `Terjemahan gagal (${response.status}).`)
-      }
-      const { translations } = (await response.json()) as { translations: string[] }
-
-      let k = 0
-      const next = (src: string, current: string) => {
-        const translated = translations[k++] ?? ''
-        return src.trim() ? translated : current
-      }
-
-      setValue((prev) => ({
-        ...prev,
-        name: { ...prev.name, [to]: next(snapshot.name[from], prev.name[to]) },
-        description: {
-          ...prev.description,
-          [to]: next(snapshot.description[from], prev.description[to]),
-        },
-      }))
-      setEditLang(to)
-      setNotice(`Mengisi ${to.toUpperCase()} dari ${from.toUpperCase()}. Periksa dulu sebelum simpan.`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Terjemahan gagal.')
-    } finally {
-      setIsTranslating(false)
-    }
-  }
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -180,7 +127,7 @@ export const SkillForm = ({ mode, skillId, initialValue }: SkillFormProps) => {
     }
   }
 
-  const busy = isSubmitting || isDeleting || isTranslating
+  const busy = isSubmitting || isDeleting
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -189,12 +136,6 @@ export const SkillForm = ({ mode, skillId, initialValue }: SkillFormProps) => {
           {error}
         </div>
       )}
-      {notice && (
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-          {notice}
-        </div>
-      )}
-
       <div className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <span className={labelClass}>Bahasa</span>
@@ -214,9 +155,6 @@ export const SkillForm = ({ mode, skillId, initialValue }: SkillFormProps) => {
             ))}
           </div>
         </div>
-        <button type="button" onClick={handleAutoTranslate} className={ghostBtn} disabled={busy}>
-          {isTranslating ? 'Menerjemahkan…' : `Auto-translate ${editLang.toUpperCase()} → ${otherLang.toUpperCase()}`}
-        </button>
       </div>
 
       <section className={sectionClass}>
